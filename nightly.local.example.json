@@ -1,0 +1,9 @@
+{
+  "_note": "Settings for the nightly review on this PC (tools/nightly-local.mjs). Copy this file to nightly.local.json and fill it in; nightly.local.json is git-ignored. repo: the GitHub repository to review, owner/name. lineup: a council.config.<name>.json. paths: only changed files under these folders are reviewed, comma-separated (blank = everywhere). ignore: changed files never sent, comma-separated. monthlyBudget: dollars a month on the API bill for automatic reviews; it is read from the month's council issues and needs GITHUB_TOKEN in .env to be enforced.",
+  "repo": "your-account/your-repo",
+  "branch": "main",
+  "lineup": "local",
+  "paths": "src",
+  "ignore": "",
+  "monthlyBudget": 60
+}

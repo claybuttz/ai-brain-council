@@ -1,0 +1,88 @@
+name: AI Brain Council review
+description: >
+  Several models review what a push or pull request changed, check each other's
+  findings against the code, and a chair writes the verdict — posted as an
+  issue (push) or a PR review (pull request).
+
+inputs:
+  github-token:
+    description: Token used to post the verdict (pass secrets.GITHUB_TOKEN).
+    required: true
+  base:
+    description: Commit to compare against. Blank = the push's previous commit, or the PR's merge base.
+    required: false
+    default: ""
+  paths:
+    description: Only review changed files under these folders, comma-separated (e.g. "src,migrations"). Blank = everywhere.
+    required: false
+    default: ""
+  ignore:
+    description: Changed files never sent to the council, comma-separated repo paths.
+    required: false
+    default: ""
+  diff-chars:
+    description: The diff of the change goes in first as CHANGES.diff.txt, cut at this many characters.
+    required: false
+    default: "60000"
+  max-files:
+    description: At most this many changed files go to the council (the biggest changes first).
+    required: false
+    default: "40"
+  facts-file:
+    description: Extra facts for this repo, if the file exists. COUNCIL_FACTS.md in the repo root is always read.
+    required: false
+    default: ".council/facts.md"
+  question-file:
+    description: The question the council answers, if the file exists. Otherwise a general "what could go wrong" review.
+    required: false
+    default: ".council/question.md"
+  monthly-budget:
+    description: Dollars a month for automatic (nightly, push or pull request) reviews, counted from the API bill (plan seats' list price is not counted); 0 = no limit. $60 when not set. Runs started by hand are not limited. If this month's spend cannot be read, an automatic run is skipped.
+    required: false
+    default: "60"
+  timezone:
+    description: The time zone the nightly's date and the progress times are written in, an IANA name such as "Europe/Paris". Blank = UTC.
+    required: false
+    default: ""
+
+outputs:
+  report-dir:
+    description: The folder with the sitting's full report.
+    value: ${{ steps.sit.outputs.report-dir }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Install the council
+      shell: bash
+      run: cd "$GITHUB_ACTION_PATH" && npm ci --omit=dev --no-audit --no-fund
+
+    - name: Sit
+      id: sit
+      shell: bash
+      env:
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
+        INPUT_MAX_FILES: ${{ inputs.max-files }}
+        INPUT_DIFF_CHARS: ${{ inputs.diff-chars }}
+        INPUT_FACTS_FILE: ${{ inputs.facts-file }}
+        INPUT_QUESTION_FILE: ${{ inputs.question-file }}
+        INPUT_MONTHLY_BUDGET: ${{ inputs.monthly-budget }}
+        COUNCIL_TIMEZONE: ${{ inputs.timezone }}
+        # The reviewed repository's own COUNCIL_FACTS.md is read as settled facts: its owner is the one running this.
+        COUNCIL_TRUSTED_OWNERS: ${{ github.repository_owner }}
+      run: node "$GITHUB_ACTION_PATH/tools/github-review.mjs"
+
+    - name: Keep the full report
+      if: always() && steps.sit.outputs.report-dir != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: council-report-${{ github.run_id }}
+        path: ${{ steps.sit.outputs.report-dir }}
+        retention-days: 90

@@ -1,0 +1,68 @@
+# The AI Brain Council on your repository: one review a night.
+# Copy to .github/workflows/council.yml in the repository you want reviewed.
+#
+# One sitting a night instead of one per push: a day of pushes, fix-ups
+# included, costs one review, and a fix cannot set off a review that sets off
+# another fix. It reviews everything that reached the branch since the last
+# finished review. No code changed: it stops in seconds, with no sitting, no
+# issue and no cost. The verdict arrives as an issue labelled "council".
+#
+# Monthly budget: automatic reviews stop at this many dollars a month and say so
+# once in an issue. A run started by hand is not limited.
+# Review now: Actions -> AI Brain Council -> Run workflow. Blank reviews the
+# latest commit only; or give the commit to compare against.
+#
+# Needs repository secrets (Settings -> Secrets and variables -> Actions):
+# ANTHROPIC_API_KEY, OPENAI_API_KEY, XAI_API_KEY. GEMINI_API_KEY is optional.
+#
+# To review every push or pull request instead, replace "schedule" with
+#   push: { branches: [main] }
+# or
+#   pull_request:
+# (pull_request_target is not supported).
+name: AI Brain Council
+
+on:
+  schedule:
+    # 03:17 UTC every day. Off the hour: GitHub delays runs scheduled on the
+    # hour when it is busy.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Compare against this commit (blank = the commit before the latest)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ai-brain-council
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Pin this to a release tag or a commit rather than a branch.
+      - uses: claybuttz/ai-brain-council@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          base: ${{ github.event.inputs.base }}
+          paths: "src"
+          ignore: ""
+          monthly-budget: "60"
+          # timezone: "Europe/Paris"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          # GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

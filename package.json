@@ -1,0 +1,27 @@
+{
+  "name": "ai-brain-council",
+  "version": "0.1.0",
+  "description": "The AI Brain Council - several AI models from different vendors review the same code, page, manuscript, video or song independently, every claim is checked, they vote on each other's findings, and a chair writes the verdict.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "council": "./council.mjs"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "council": "node council.mjs",
+    "models": "node council.mjs --list-models",
+    "mcp": "node mcp.mjs",
+    "test": "node tests/council.test.mjs && node tests/serve.test.mjs && node tests/connector.test.mjs && node tests/media.test.mjs && node tests/github-review.test.mjs && node tests/signin.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.80.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "openai": "^6.0.0",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

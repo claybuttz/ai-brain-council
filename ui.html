@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The AI Brain Council</title>
+<style>
+  /* The chamber (2026-12-19: "make it visually impressive ... everything on one screen").
+     Ink-blue room, brass for what is working, verdigris for what is done, ember for what failed.
+     Bahnschrift (Windows' DIN face) for every number and heading; nothing is fetched from the internet. */
+  :root {
+    --ink:#0e1421; --chamber:#151d2c; --chamber2:#1a2436; --rule:#25314a; --rule2:#31405f;
+    --text:#ece6d6; --muted:#8b95aa; --brass:#c9a24b; --brass2:#e3c47a; --verd:#3fa796; --ember:#e0603e;
+    --ok:var(--verd); --warn:var(--brass); --bad:var(--ember); --accent:var(--brass);
+    --num:"Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", system-ui, sans-serif;
+    --body:"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono:"Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing:border-box }
+  html, body { height:100% }
+  body { margin:0; background:var(--ink); color:var(--text); font:14px/1.5 var(--body); display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden }
+  :focus-visible { outline:2px solid var(--brass2); outline-offset:2px }
+  a { color:var(--brass2) }
+
+  /* ── The instrument cluster ───────────────────────────────────────────── */
+  header { border-bottom:1px solid var(--rule); background:linear-gradient(180deg, #121a29, var(--ink)); padding:12px 18px 10px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto auto; column-gap:22px; row-gap:8px; align-items:center }
+  .brand { grid-row:1 / span 2; display:grid; gap:2px; align-content:center }
+  .brand h1 { margin:0; font:600 21px/1.1 var(--num); letter-spacing:.2px; white-space:nowrap }
+  .brand h1 i { font-style:normal; color:var(--brass) }
+  .brand .lineupName { font:13px var(--num); color:var(--muted); font-stretch:semi-condensed }
+
+  /* The rail: one segment per stage, filled seat by seat. */
+  .rail { display:grid; grid-template-columns:3fr 2fr 3fr 1.4fr; gap:6px; min-width:0 }
+  .rail a { display:grid; gap:5px; text-decoration:none; color:var(--muted); min-width:0; pointer-events:none }
+  .rail a.on { pointer-events:auto; color:var(--text) }
+  .rail .lbl { display:flex; justify-content:space-between; gap:8px; font:14px/1 var(--num); white-space:nowrap }
+  .rail .lbl small { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums }
+  .rail .bar { position:relative; height:12px; background:var(--chamber); border:1px solid var(--rule); border-radius:3px; overflow:hidden }
+  .rail .fill { position:absolute; inset:0 auto 0 0; width:0; background:var(--rule2); transition:width .5s ease }
+  .rail a.live .fill { background:linear-gradient(90deg, #9c7a2e, var(--brass), var(--brass2)) }
+  .rail a.live .fill::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation:sheen 1.8s linear infinite }
+  .rail a.done .fill { background:var(--verd) }
+  .rail a.live .lbl { color:var(--brass2) }
+  .rail a.done .lbl b::after { content:" \2713"; color:var(--verd) }
+  .rail a.on:hover .bar { border-color:var(--brass) }
+  @keyframes sheen { from { transform:translateX(-100%) } to { transform:translateX(100%) } }
+
+  /* The gauges, right of the rail. */
+  .gauges { grid-row:1 / span 2; grid-column:3; display:flex; gap:10px; align-items:stretch }
+  .gauge { background:var(--chamber); border:1px solid var(--rule); border-radius:10px; padding:7px 11px; display:grid; gap:3px; align-content:center; min-width:96px }
+  .gauge .k { font:12px var(--num); color:var(--muted); font-stretch:semi-condensed; white-space:nowrap }
+  .gauge .v { font:600 21px/1 var(--num); font-variant-numeric:tabular-nums; white-space:nowrap }
+  .gauge .v small { font-size:12px; font-weight:400; color:var(--muted); margin-left:3px }
+  .gauge.ring { grid-template-columns:auto auto; column-gap:9px; align-items:center }
+  .gauge.ring svg { grid-row:1 / span 3; width:48px; height:48px; transform:rotate(-90deg) }
+  .gauge.ring circle { fill:none; stroke-width:6 }
+  .gauge.ring .trk { stroke:var(--rule) }
+  .gauge.ring .api { stroke:var(--brass); transition:stroke-dasharray .6s ease }
+  .gauge.ring .plan { stroke:var(--verd); transition:stroke-dasharray .6s ease, stroke-dashoffset .6s ease }
+  .gauge .sub { font-size:11.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums }
+  .stack { display:flex; height:8px; width:150px; border-radius:2px; overflow:hidden; background:var(--rule) }
+  .stack span { display:block; height:100%; transition:width .5s ease }
+  .stack .s-confirmed { background:var(--verd) } .stack .s-needs { background:var(--brass) } .stack .s-disputed { background:#b4813a } .stack .s-rejected { background:var(--ember) } .stack .s-in { background:#6f86b3 } .stack .s-out { background:var(--brass) }
+  .lights { display:flex; gap:7px; flex-wrap:wrap; max-width:190px }
+  .light { display:flex; align-items:center; gap:4px; font:12px var(--num); color:var(--muted) }
+  .light i { width:9px; height:9px; border-radius:50%; background:var(--rule2); display:block }
+  .light.live i { background:var(--brass); box-shadow:0 0 0 3px rgba(201,162,75,.18); animation:pulse 1.1s infinite }
+  .light.done i { background:var(--verd) } .light.bad i { background:var(--ember) }
+  .light.live { color:var(--text) }
+
+  .statusLine { grid-column:2; display:flex; gap:10px; align-items:center; min-width:0 }
+  .status { color:var(--muted); font-size:13px }
+  #status { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text); opacity:.85 }
+  /* The old four totals, kept for the code that fills them; the gauges show them now. */
+  .legacy { display:none }
+
+  /* ── Three windows, each scrolling on its own ─────────────────────────── */
+  main { display:grid; grid-template-columns:minmax(330px, 23%) minmax(0,1fr) minmax(360px, 27%); gap:12px; padding:12px; min-height:0 }
+  .col { min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:2px; scrollbar-color:var(--rule2) transparent; scrollbar-width:thin }
+  .panel { background:var(--chamber); border:1px solid var(--rule); border-radius:12px; padding:12px 14px; flex:none }
+  details.panel > summary { cursor:pointer; list-style:none; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap }
+  details.panel > summary::before { content:"\25B8"; color:var(--brass); transition:transform .15s }
+  details.panel[open] > summary::before { transform:rotate(90deg) }
+  details.panel[open] > summary { margin-bottom:10px }
+  .panel h2, details.panel > summary b { font:600 15px var(--num); margin:0 }
+
+  form { display:grid; grid-template-columns:1fr; gap:10px }
+  form label, .field { display:grid; gap:4px; font-size:12.5px; color:var(--muted); align-content:start }
+  input, textarea, select, button { font:inherit; color:var(--text); background:var(--ink); border:1px solid var(--rule); border-radius:6px; padding:7px 9px }
+  textarea { min-height:70px; resize:vertical; width:100%; font-size:13px }
+  #target { min-height:96px; font-family:var(--mono); font-size:12.5px }
+  select { max-width:100% }
+  button { cursor:pointer; background:var(--brass); color:#1b1406; border:0; font:600 14px var(--num); padding:9px 14px; letter-spacing:.2px }
+  button:hover:not(:disabled) { background:var(--brass2) }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--rule2); font-weight:400 }
+  button.ghost:hover:not(:disabled) { border-color:var(--brass); background:transparent }
+  button:disabled { opacity:.45; cursor:default }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .seats { display:flex; gap:5px; flex-wrap:wrap; align-items:center }
+  .seat { font-size:12px; border:1px solid var(--rule); border-radius:4px; padding:2px 7px; background:var(--chamber2); white-space:nowrap }
+  .seat b { font-weight:600 } .seat i { font-style:normal; color:var(--muted) }
+  .seat.acct { border-color:#3e5a52 } .seat.off { border-color:var(--ember); color:var(--ember) } .seat.job { background:transparent; border-style:dashed }
+
+  .signins { display:grid; gap:7px }
+  .signin { display:grid; grid-template-columns:auto auto 1fr; gap:4px 8px; align-items:center; padding:6px 0; border-top:1px solid var(--rule) }
+  .signin .name { font:600 13.5px var(--num); color:var(--text) }
+  .signin > span:not(.name):not(.tag) { grid-column:1 / -1; font-size:12px; color:var(--muted) }
+  .signin button { padding:3px 10px; font-size:12.5px; justify-self:end }
+  .tag { display:inline-block; padding:0 7px; border-radius:9px; font-size:11.5px; border:1px solid var(--rule2); white-space:nowrap; line-height:18px }
+  .tag.confirmed, .tag.signed-in, .tag.works { color:var(--verd); border-color:var(--verd) }
+  .tag.rejected, .tag.withdrawn, .tag.signed-out, .tag.not-on-plan, .tag.missing, .tag.refused { color:var(--ember); border-color:var(--ember) }
+  .tag.disputed, .tag.needs, .tag.unknown, .tag.not-installed, .tag.missing-ok, .tag.model-missing, .tag.unreachable { color:var(--brass2); border-color:var(--brass) }
+  .warn { color:var(--brass2) }
+
+  /* The stages, in the middle window. */
+  .idle { margin:auto; max-width:46ch; text-align:center; color:var(--muted); display:grid; gap:10px; padding:40px 0 }
+  .idle b { font:600 22px var(--num); color:var(--text) }
+  .stage { display:grid; gap:9px; flex:none }
+  .round { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0; padding:0 2px 5px; border-bottom:1px solid var(--rule) }
+  .round .step { font:700 12px var(--num); color:#1b1406; background:var(--brass); border-radius:4px; padding:1px 7px; align-self:center }
+  .round b { font:600 16px var(--num) }
+  .round span.what { font-size:12.5px; color:var(--muted) }
+  .members { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px }
+  .card { background:var(--chamber); border:1px solid var(--rule); border-radius:10px; display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:310px; overflow:hidden }
+  .card:has(.dot.live) { border-color:#6b5a2e }
+  .card .head { padding:8px 11px 7px; border-bottom:1px solid var(--rule); display:grid; gap:1px; min-width:0 }
+  .card .top { display:flex; align-items:center; gap:8px; min-width:0 }
+  .card .name { font:600 15px var(--num); white-space:nowrap }
+  .card .label { font-size:11px; color:var(--brass2); border:1px solid #5c4c26; border-radius:9px; padding:0 7px; white-space:nowrap }
+  .card .label:empty { display:none }
+  .card .role { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+  .card .model { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .card .usage { border-top:1px solid var(--rule); padding:5px 11px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; min-height:28px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--chamber2) }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--rule2); flex:none }
+  .dot.live { background:var(--brass); animation:pulse 1.1s infinite }
+  .dot.done { background:var(--verd) } .dot.bad { background:var(--ember) }
+  .stages a.bad .fill { background:var(--ember) }
+  @keyframes pulse { 50% { opacity:.35 } }
+  pre.out { margin:0; padding:9px 11px; overflow:auto; white-space:pre-wrap; word-break:break-word; font:12.5px/1.5 var(--mono); color:#d3cfc3; min-height:0 }
+  .card.verdict { height:auto; border-color:#6b5a2e; grid-template-rows:auto auto }
+  .card.verdict h3 { margin:0; padding:9px 14px; border-bottom:1px solid var(--rule); font:600 15px var(--num); display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .card.verdict h3 .usage { margin-left:auto; border:0; padding:0; min-height:0; background:none; font:400 12px var(--body) }
+  .card.verdict pre.out { font:14px/1.65 var(--body); color:var(--text); padding:14px 18px; max-width:100ch }
+
+  /* The right window: findings as a list, the rating, notes and the bill. */
+  .flist { display:grid; gap:6px; margin-top:8px }
+  .fi { border:1px solid var(--rule); border-left:3px solid var(--rule2); border-radius:6px; padding:6px 9px; background:var(--chamber2); display:grid; gap:3px }
+  .fi.confirmed { border-left-color:var(--verd) } .fi.rejected, .fi.withdrawn { border-left-color:var(--ember); opacity:.7 } .fi.disputed, .fi.needs { border-left-color:var(--brass) }
+  .fi .top { display:flex; gap:7px; align-items:center; flex-wrap:wrap; font-size:12px; color:var(--muted) }
+  .fi .top b { font:600 14px var(--num); color:var(--text) }
+  .fi .claim { font-size:13px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+  .fi .q { font:11.5px/1.4 var(--mono); color:#a9a593; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .fi:hover .claim, .fi:hover .q { -webkit-line-clamp:unset }
+  .scroll { overflow:auto; max-height:44vh; border:1px solid var(--rule); border-radius:8px; margin-top:8px }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:12.5px }
+  td, th { padding:4px 8px; border-bottom:1px solid var(--rule); text-align:left; vertical-align:top }
+  thead th { position:sticky; top:0; background:var(--chamber2); font-size:12px; color:var(--muted); font-weight:600; z-index:1 }
+  tbody tr:last-child td { border-bottom:0 }
+  td.n, th.n { text-align:right; white-space:nowrap }
+  #notes ul { margin:6px 0 0; padding-left:18px; color:var(--brass2); font-size:12.5px }
+  .reports { display:flex; gap:5px; flex-wrap:wrap; align-items:center }
+  .reports a { color:var(--brass2); text-decoration:none; font-size:12px; border:1px solid var(--rule); border-radius:5px; padding:2px 7px; background:var(--chamber2) }
+  .reports a:hover { border-color:var(--brass) }
+  .hidden { display:none !important }
+  /* Cards or the chamber (chamber.js), in the middle window. */
+  .viewbar { display:flex; gap:6px; align-items:center; flex:none; position:sticky; top:0; z-index:2; background:var(--ink); padding-bottom:4px }
+  .viewbar button { padding:4px 12px; font-size:13px }
+  .viewbar button.on { border-color:var(--brass); color:var(--brass2) }
+  .viewbar .status { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+  #chamberWrap { display:none; flex:1; min-height:440px; border:1px solid var(--rule); border-radius:12px; background:radial-gradient(ellipse at 50% 46%, #1b2640 0%, #121a2a 55%, var(--ink) 100%); overflow:hidden }
+  #chamberWrap canvas { width:100%; height:100%; display:block }
+  #stagePane.chamberOn > :not(.viewbar):not(#chamberWrap) { display:none !important }
+  #stagePane.chamberOn > #chamberWrap { display:block }
+  #stagePane.chamberOn { overflow:hidden }
+
+  /* A narrow window: one column, and the page scrolls as before. */
+  @media (max-width:1180px) {
+    body { overflow:auto; display:block }
+    header { grid-template-columns:1fr; } .brand, .gauges, .statusLine { grid-row:auto; grid-column:auto } .gauges { flex-wrap:wrap }
+    main { grid-template-columns:1fr } .col { overflow:visible }
+  }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>The AI Brain <i>Council</i></h1>
+    <span class="lineupName" id="lineupName">idle</span>
+  </div>
+  <nav class="rail stages" aria-label="Stages of the sitting">
+    <a href="#r1" data-for="r1"><span class="lbl"><b>Reviews</b><small id="nr1"></small></span><span class="bar"><span class="fill"></span></span></a>
+    <a href="#rc" data-for="rc"><span class="lbl"><b>Checks</b><small id="nrc"></small></span><span class="bar"><span class="fill"></span></span></a>
+    <a href="#r2" data-for="r2"><span class="lbl"><b>Votes</b><small id="nr2"></small></span><span class="bar"><span class="fill"></span></span></a>
+    <a href="#r3" data-for="r3"><span class="lbl"><b>Verdict</b><small id="nr3"></small></span><span class="bar"><span class="fill"></span></span></a>
+  </nav>
+  <div class="statusLine"><span id="status" class="status" role="status">idle</span></div>
+  <div class="gauges">
+    <div class="gauge ring" title="Brass: billed to the API keys. Green: list price of calls that ran on your plans (Claude account, ChatGPT, SuperGrok)">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="20"/><circle class="plan" id="ringPlan" cx="24" cy="24" r="20" stroke-dasharray="0 126"/><circle class="api" id="ringApi" cx="24" cy="24" r="20" stroke-dasharray="0 126"/></svg>
+      <span class="k">Spent</span><span class="v" id="gUsd">$0.00</span><span class="sub" id="gUsdSub">no estimate yet</span>
+    </div>
+    <div class="gauge"><span class="k">Time</span><span class="v" id="gTime">0:00</span><span class="sub" id="gCalls">0 calls</span></div>
+    <div class="gauge"><span class="k">Tokens</span><span class="v" id="gTok">0<small>k</small></span><div class="stack" aria-hidden="true"><span class="s-in" id="sIn"></span><span class="s-out" id="sOut"></span></div><span class="sub" id="gTokSub">in / out</span></div>
+    <div class="gauge"><span class="k">Findings</span><span class="v" id="gFind">0</span><div class="stack" aria-hidden="true"><span class="s-confirmed" id="sConf"></span><span class="s-needs" id="sNeeds"></span><span class="s-disputed" id="sDisp"></span><span class="s-rejected" id="sRej"></span></div><span class="sub" id="gFindSub">none yet</span></div>
+    <div class="gauge"><span class="k">Seats</span><div class="lights" id="lights"></div></div>
+  </div>
+  <div class="legacy"><b id="tIn">0</b><b id="tOut">0</b><b id="tUsd">$0.00</b><b id="tTime">0s</b></div>
+</header>
+<main>
+  <aside class="col" aria-label="Set up">
+    <details id="setup" class="panel" open>
+      <summary><b>New sitting</b> <span class="status">what to review, the question, who sits</span></summary>
+      <form id="form">
+        <label><span>Targets, one per line: a folder, a file, a URL, <code>file:120-480</code> for those lines, or <code>file#name</code> for one function</span>
+          <textarea id="target" placeholder="C:\...\my-app\docs\CHECKOUT_SPEC.md&#10;C:\...\my-app\src\routes\checkout.tsx&#10;C:\...\my-app\src\server\handlers.ts:480-920" required></textarea>
+        </label>
+        <label><span>Question (number them; the chair answers each)</span>
+          <textarea id="question" placeholder="1. Is the dispatch gate right?&#10;2. What would make this page better for the office?"></textarea>
+        </label>
+        <label><span>Checked facts, treated as true by every stage</span>
+          <textarea id="facts"></textarea>
+        </label>
+        <label class="field">Lineup <select id="lineup" title="Which council sits: default is the code lineup"></select></label>
+        <div id="keys" class="seats status"></div>
+        <div class="row">
+          <button id="preview" class="ghost" type="button">Preview evidence and cost</button>
+          <button id="go" type="submit">Convene the council</button>
+        </div>
+      </form>
+    </details>
+
+    <div id="previewBox" class="panel hidden"></div>
+
+    <details id="continueBox" class="panel">
+      <summary><b>Continue a sitting</b> <span class="status">resume one that stopped, or ask its chair</span></summary>
+      <div style="display:grid; gap:8px">
+        <select id="sitting"></select>
+        <div class="row"><button id="resume" class="ghost" type="button">Resume this sitting</button><span id="sittingNote" class="status"></span></div>
+        <textarea id="followupQ" placeholder="e.g. Why is A7 high severity? Or: what would fixing the NTF return row involve?"></textarea>
+        <label class="status" style="display:flex; gap:6px; align-items:center"><input id="deep" type="checkbox"> Let the chair re-read all the evidence (costs more the first time; cached for 5 minutes after)</label>
+        <div class="row"><button id="ask" type="button">Ask the chair</button></div>
+      </div>
+    </details>
+
+    <details id="signinBox" class="panel" open>
+      <summary><b>Sign-ins and keys</b> <button id="signinCheck" class="ghost" type="button" style="margin-left:auto; padding:2px 10px; font-size:12.5px">Check again</button></summary>
+      <div class="signins">
+        <span class="status">The programs that sit on your plans. A seat whose program is not signed in runs on the API key and costs money.</span>
+        <div id="signinList" class="status">Checking…</div><div id="signinNote" class="status"></div>
+        <span class="status" style="margin-top:6px">API keys in .env. Gemini sits on its key in every lineup; the others are stand-ins. Checked by listing each vendor's models, which costs nothing.</span>
+        <div id="keyList" class="status">Checking…</div>
+      </div>
+    </details>
+
+    <div class="panel"><h2>Reports</h2><div id="reports" class="reports" style="margin-top:6px">none yet</div></div>
+  </aside>
+
+  <section class="col" id="stagePane" aria-label="The sitting">
+    <div class="viewbar" role="group" aria-label="How to show the sitting"><button type="button" class="ghost on" data-view="cards">Cards</button><button type="button" class="ghost" data-view="chamber">Chamber</button><span class="status">Chamber: the council in the middle, a brain for each seat around it. Click a brain to open its card.</span></div>
+    <div id="chamberWrap"><canvas id="chamber" aria-label="The council and its seats, drawn as brains; each glows while its seat works"></canvas></div>
+    <div id="idle" class="idle"><b>No sitting on screen</b><span>Set one up on the left and press Convene, or continue a saved sitting. A sitting started by Claude through the connector shows here as it runs.</span></div>
+    <section id="r1" class="stage hidden"><h2 class="round"><span class="step">1</span><b>Independent reviews</b><span class="what">each reviewer reads the evidence alone</span></h2><div class="members" id="m1"></div></section>
+    <section id="rc" class="stage hidden"><h2 class="round"><span class="step">&#10003;</span><b>Checks</b><span class="what">every quote by code, every claim by a separate model</span></h2><div class="members" id="mc"></div></section>
+    <section id="r2" class="stage hidden"><h2 class="round"><span class="step">2</span><b>Votes</b><span class="what">each reviewer on the others' findings (and the final sweep, when on)</span></h2><div class="members" id="m2"></div></section>
+    <section id="r4" class="stage hidden"><h2 class="round"><span class="step">+</span><b>Follow-up</b><span class="what">the chair answers</span></h2><div class="members" id="m4"></div></section>
+    <section id="r3" class="stage hidden"><h2 class="round"><span class="step">3</span><b>The chair's verdict</b></h2><div class="card verdict"><h3><span class="dot" id="vdot"></span><span id="vtitle">Verdict</span><span class="usage" id="vusage"></span></h3><pre class="out" id="verdict"></pre></div></section>
+  </section>
+
+  <aside class="col" aria-label="Findings and cost">
+    <section id="ratingBox" class="panel hidden"><h2>The council's rating</h2> <span id="ratingNote" class="status"></span>
+      <div class="scroll"><table><thead id="ratingHead"></thead><tbody id="rating"></tbody></table></div>
+      <div id="ratingHeld" class="status"></div>
+    </section>
+    <section id="findingsBox" class="panel hidden"><h2>Findings</h2> <span id="findingsNote" class="status"></span>
+      <div class="flist" id="findings"></div>
+    </section>
+    <div id="notes" class="panel hidden"><h2>Notes on this sitting</h2> <span class="status">a seat that was skipped, stood in for, or warned</span><ul id="noteList"></ul></div>
+    <details id="ledgerBox" class="panel hidden">
+      <summary><b>Tokens, cost and time</b> <span id="ledgerNote" class="status"></span></summary>
+      <div class="scroll" style="margin-top:0"><table><thead><tr><th>Round</th><th>Member</th><th>Model</th><th class="n">In</th><th class="n">Out</th><th class="n">USD</th><th class="n">Seconds</th></tr></thead><tbody id="ledger"></tbody></table></div>
+      <div id="unpriced" class="status hidden">Some models have no price in council.config.json, so the total is low.</div>
+    </details>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString();
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let timer, t0, labels = {};
+
+// Round numbers from the server → which row of cards. 1.5, 2.5 and 2.7 (the settle pass) are the verifier.
+// 0.5: the transcriber that writes down the words of a video or a song, before round 1 (it sits with the reviews).
+const ROW = { 0.5: "m1", 1: "m1", 1.5: "mc", 2: "m2", 2.5: "mc", 2.6: "m2", 2.65: "mc", 2.7: "mc", 4: "m4" };
+const SECTION = { 0.5: "r1", 1: "r1", 1.5: "rc", 2: "r2", 2.5: "rc", 2.6: "r2", 2.65: "rc", 2.7: "rc", 4: "r4" };
+const cardId = (round, member) => `c${String(round).replace(".", "_")}-${member}`;
+
+/*  The lineup for this sitting (2026-11-26): picked here instead of copying a
+    config file over council.config.json, which the nightly Action also reads.
+    Remembered in this browser only; "default" is the code lineup. */
+async function showLineup() {
+  const c = await (await fetch(`/config?lineup=${encodeURIComponent($("lineup").value || "default")}`)).json();
+  if (c.error) { $("keys").innerHTML = `<span class="warn">${esc(c.error)}</span>`; return c; }
+  const k = c.keys;
+  // A claude-code seat sits through the Claude Code program on this PC (signed in as you), not an API key.
+  // One chip a seat: who, which model, and where it runs. A seat with a stand-in sits on the API key when the program is missing.
+  const chip = (who, m, job) => {
+    const cli = m.vendor === "claude-code" || m.vendor === "codex" || m.vendor === "grok-build";
+    const prog = m.vendor === "codex" ? "Codex" : m.vendor === "grok-build" ? "Grok Build" : "Claude Code";
+    const acct = m.vendor === "codex" ? "ChatGPT plan" : m.vendor === "grok-build" ? "SuperGrok plan" : "Claude account";
+    const can = k[m.vendor] || (cli && m.fallback && k[m.fallback.vendor]);
+    const where = cli ? (k[m.vendor] ? acct : m.fallback && k[m.fallback.vendor] ? `API key (${prog} not signed in)` : `${prog.toUpperCase()} NOT SIGNED IN`) : can ? "" : "NO KEY";
+    return `<span class="seat${job ? " job" : ""}${cli && k[m.vendor] ? " acct" : ""}${can ? "" : " off"}"><b>${esc(who)}</b> ${esc(m.model)}${where ? ` <i>· ${esc(where)}</i>` : ""}</span>`;
+  };
+  // The seat lights in the header: one per member of this lineup (until a sitting brings its own seats).
+  if (!mine && watching == null) setSeats(c.members.map((m) => m.id), c.lineup);
+  $("keys").innerHTML = c.members.map(m => chip(m.id, m)).join("")
+    + (typeof c.chair === "object" && c.chair ? chip("chair", c.chair, true) : `<span class="seat job"><b>chair</b> ${esc(c.chair)}</span>`)
+    + (c.verifier ? chip("checks", c.verifier, true) : "");
+  return c;
+}
+/*  Sign-ins (2026-12-19): whether each subscription program is signed in, and a
+    button that opens its own sign-in in a window on this PC. The page then checks
+    again every 5 seconds for 3 minutes. */
+const SIGNIN_WORD = { "signed-in": "signed in", "signed-out": "not signed in", "not-on-plan": "not on your plan", unknown: "cannot tell", "not-installed": "not installed" };
+let signinPoll = null;
+async function showSignIns() {
+  let list;
+  try { list = await (await fetch("/signin")).json(); } catch (e) { $("signinList").textContent = `Could not check: ${e.message}`; return []; }
+  const here = $("lineup").value || "default";
+  $("signinList").innerHTML = list.map((p) => {
+    const used = p.usedBy.includes(here);
+    const btn = p.installed ? `<button class="${p.state === "signed-in" ? "ghost" : ""}" type="button" data-signin="${esc(p.vendor)}" title="Opens ${esc(p.command)} in a window on this PC">${p.state === "signed-in" ? "Sign in again" : "Sign in"}</button>` : "";
+    return `<div class="signin"><span class="name">${esc(p.name)}</span><span class="tag ${esc(p.state)}">${esc(SIGNIN_WORD[p.state] ?? p.state)}</span>${btn}<span>${esc(p.detail)}</span><span class="status">${used ? `· this lineup uses it (${esc(p.account)})` : p.usedBy.length ? `· not in this lineup; used by ${esc(p.usedBy.join(", "))}` : "· no lineup uses it"}</span></div>`;
+  }).join("");
+  return list;
+}
+const KEY_WORD = { works: "works", missing: "missing", "missing-ok": "not set", refused: "refused", "model-missing": "model not listed", unreachable: "could not check" };
+async function showKeys() {
+  $("keyList").textContent = "Checking…";
+  let list;
+  try { list = await (await fetch("/keys")).json(); } catch (e) { $("keyList").textContent = `Could not check: ${e.message}`; return; }
+  $("keyList").innerHTML = list.map((k) => `<div class="signin"><span class="name">${esc(k.name)}</span><span class="tag ${esc(k.state)}">${esc(KEY_WORD[k.state] ?? k.state)}</span><span>${esc(k.detail)}</span></div>`).join("");
+}
+$("signinCheck").addEventListener("click", async () => { showKeys(); await showSignIns(); showLineup(); });
+$("signinList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-signin]");
+  if (!b) return;
+  b.disabled = true;
+  const r = await fetch("/signin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vendor: b.dataset.signin }) });
+  const text = await r.text();
+  let j = {}; try { j = JSON.parse(text); } catch { j = { error: text }; }
+  if (!r.ok || j.error) { $("signinNote").innerHTML = `<span class="warn">${esc(j.error || text)}</span>`; b.disabled = false; return; }
+  $("signinNote").textContent = `A window called "${j.title}" opened on this PC (it may be behind this browser). Finish the sign-in there - a browser page may open. This list checks again every 5 seconds for 3 minutes.`;
+  clearInterval(signinPoll);
+  const until = Date.now() + 3 * 60 * 1000, who = b.dataset.signin;
+  signinPoll = setInterval(async () => {
+    const l = await showSignIns();
+    if (Date.now() > until || l.find((p) => p.vendor === who)?.state === "signed-in") { clearInterval(signinPoll); showLineup(); }
+  }, 5000);
+});
+
+async function init() {
+  const lineups = await (await fetch("/lineups")).json();
+  let saved = "default";
+  try { saved = localStorage.getItem("council-lineup") || "default"; } catch {}
+  $("lineup").innerHTML = lineups.map(l => `<option value="${esc(l.name)}" title="${esc(l.note || l.file)}">${esc(l.name === "default" ? "default (code)" : l.name)}</option>`).join("");
+  if (lineups.some(l => l.name === saved)) $("lineup").value = saved;
+  // The video and music lineups take the file itself as the target: say so where the target is typed.
+  const codeHint = $("target").placeholder;
+  targetHint = () => {
+    const l = lineups.find(x => x.name === $("lineup").value);
+    $("target").placeholder = l?.media
+      ? "C:\\...\\spring-cleanup.mp4   - the video or audio file itself, one per line\nIts words: a .txt, .srt or .lyrics.txt beside it with the same name is used. With none, a transcript is made when the sitting starts."
+      : codeHint;
+  };
+  targetHint();
+  const c = await showLineup();
+  if (c.running && watching == null) $("status").textContent = "A sitting is already running.";
+  refreshReports();
+  showSignIns();
+  showKeys();
+}
+let targetHint = () => {};
+$("lineup").addEventListener("change", () => {
+  try { localStorage.setItem("council-lineup", $("lineup").value); } catch {}
+  targetHint();
+  showLineup();
+  showSignIns();
+});
+async function refreshReports() {
+  const list = await (await fetch("/reports")).json();
+  $("reports").innerHTML = list.length ? list.slice(0, 8).map(f => `<a href="/reports/${encodeURIComponent(f)}" target="_blank">${esc(f)}</a>`).join("") : "none yet";
+}
+const body = () => JSON.stringify({ target: $("target").value, question: $("question").value, facts: $("facts").value, lineup: $("lineup").value || "default" });
+
+/*  A preview belongs to the targets and lineup it was made for (2026-12-19,
+    self-review A40): it stayed on screen after either changed, and a late
+    answer for the old targets could replace a newer one. */
+let previewSeq = 0;
+const stalePreview = () => { previewSeq++; lastEstimate = null; $("previewBox").classList.add("hidden"); };
+$("target").addEventListener("input", stalePreview);
+$("lineup").addEventListener("change", stalePreview);
+$("preview").addEventListener("click", async () => {
+  const mySeq = ++previewSeq;
+  $("previewBox").classList.remove("hidden");
+  $("previewBox").textContent = "Reading the targets…";
+  const r = await fetch("/preview", { method: "POST", headers: { "content-type": "application/json" }, body: body() });
+  const j = await r.json();
+  if (mySeq !== previewSeq) return;
+  if (j.estimate?.sittingUsdRough != null) lastEstimate = Number(j.estimate.sittingUsdRough) || null;
+  if (j.error) { $("previewBox").innerHTML = `<span class="warn">${esc(j.error)}</span>`; return; }
+  const omitted = j.manifest.filter(m => m.status === "omitted");
+  const trunc = j.manifest.filter(m => m.status === "truncated");
+  // A video or a song: what is still to be written down, and who will hear it.
+  const pending = j.manifest.filter(m => m.status === "pending");
+  const sound = j.manifest.filter(m => m.status === "sound");
+  const md = j.estimate.media;
+  const mediaLines = md
+    ? (pending.length ? `<div class="warn">Words not written down yet: ${pending.map(m => `${esc(m.label)} (${esc(m.reason)})`).join("; ")}</div>` : "") +
+      `<div class="status">${sound.length ? (md.listeners.length ? `The sound (${Math.round(md.listenSeconds)} s) is sent to ${esc(md.listeners.join(", "))} only; the other seats read the words and measurements and are told they have not heard it.` : `<span class="warn">No seat in this lineup can be sent the sound: nobody will hear it.</span>`) : "There is no sound to send."}${j.images ? " No seat watches a video play: the picture is the stills." : ""}</div>`
+    : "";
+  $("previewBox").innerHTML =
+    `<b>Evidence:</b> ${j.files} item(s), ${fmt(j.chars)} chars${j.images ? `, ${j.images} ${md ? "still(s)" : "screenshot(s)"}` : ""}. ` +
+    `<b>Rough cost:</b> round 1 ≈ $${j.estimate.round1Usd}, whole sitting ≈ $${j.estimate.sittingUsdRough} ` +
+    `(${j.estimate.members.map(m => `${esc(m.member)} $${m.round1Usd ?? "?"}`).join(", ")}).` +
+    (md && md.transcriptUsd ? ` Of that, the transcript ≈ $${md.transcriptUsd}.` : "") + mediaLines +
+    (trunc.length ? `<div class="warn">Truncated: ${trunc.map(m => esc(m.label)).join(", ")}</div>` : "") +
+    (omitted.length ? `<div class="warn">Not sent: ${omitted.map(m => `${esc(m.label)} (${esc(m.reason)})`).join("; ")}</div>` : "") +
+    `<details><summary class="status">Every file</summary><table>${j.manifest.map(m => `<tr><td>${esc(m.label)}</td><td>${esc(m.status)}</td><td>${m.lines ? `lines ${m.lines} of ${m.of}` : esc(m.reason ?? "")}</td><td class="n">${m.chars ? fmt(m.chars) : ""}</td></tr>`).join("")}</table></details>`;
+});
+
+function card(round, id, model, role) {
+  const el = document.createElement("div");
+  el.className = "card"; el.id = cardId(round, id); el.dataset.member = id; el.dataset.started = String(Date.now());
+  // Head: who and what job on one line, the model under it. The numbers go in a strip at the foot, so nothing wraps.
+  el.innerHTML = `<div class="head"><div class="top"><span class="dot live"></span><span class="name">${esc(id)}</span><span class="label">${esc(labels[id] ?? "")}</span><span class="role" title="${esc(role)}">${esc(role)}</span></div><div class="model" title="${esc(model)}">${esc(model)}</div></div><pre class="out"></pre><div class="usage"></div>`;
+  $(ROW[round]).appendChild(el);
+  return el;
+}
+const cardFor = (round, member) => document.getElementById(cardId(round, member));
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  await stream("/run", body());
+});
+
+/** Clear the page for a sitting about to be shown, and start its clock. */
+function begin(startedAt) {
+  for (const r of ["r1", "rc", "r2", "r3", "r4", "ledgerBox", "findingsBox", "ratingBox", "notes"]) $(r).classList.add("hidden");
+  for (const m of ["m1", "mc", "m2", "m4", "findings", "ledger", "noteList", "ratingHead", "rating", "ratingHeld"]) $(m).innerHTML = "";
+  // The set-up folds away while the council works, so the sitting is at the top of the page.
+  $("setup").open = false; $("continueBox").open = false; $("previewBox").classList.add("hidden");
+  $("vdot").className = "dot"; $("vusage").textContent = "";
+  $("verdict").textContent = ""; labels = {};
+  $("tIn").textContent = "0"; $("tOut").textContent = "0"; $("tUsd").textContent = "$0.00";
+  $("idle").classList.add("hidden");
+  callCount = 0; seatIds = [];
+  $("unpriced").classList.add("hidden");
+  gauges({ usd: 0, planUsd: 0, input: 0, output: 0 }, 0); findingsGauge([]);
+  for (const b of ["go", "preview", "resume", "ask"]) $(b).disabled = true;
+  t0 = startedAt ?? Date.now(); clearInterval(timer);
+  timer = setInterval(() => {
+    $("tTime").textContent = Math.round((Date.now() - t0) / 1000) + "s";
+    const secs = Math.round((Date.now() - t0) / 1000);
+    $("gTime").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    stages();
+    /*  A reasoning model sends nothing until it has finished thinking, so a live
+        card with no text looked hung. Say it is working. */
+    for (const c of document.querySelectorAll(".card[data-started]")) {
+      const live = c.querySelector(".dot")?.classList.contains("live");
+      const pre = c.querySelector("pre");
+      const u = c.querySelector(".usage");
+      if (live && pre && pre.textContent.length === 0 && u) u.textContent = `thinking, no text yet · ${Math.round((Date.now() - Number(c.dataset.started)) / 1000)}s`;
+    }
+  }, 1000);
+}
+/** The sitting on the page has ended (or its connection has): buttons back, lists refreshed. */
+function finish() {
+  for (const b of ["go", "preview", "resume", "ask"]) $(b).disabled = false;
+  clearInterval(timer); refreshReports(); refreshSittings(); stages();
+}
+/** Read a stream of "data: {json}" lines, one call per message. */
+async function readEvents(res, each) {
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+      if (line.startsWith("data: ")) each(JSON.parse(line.slice(6)));
+    }
+  }
+}
+
+/** Run a sitting, a resume or a follow-up from this page, streaming its events into it. */
+let mine = false;      // this page started the sitting it is showing
+let watching = null;   // the id of a sitting started elsewhere that this page is showing
+async function stream(path, payload) {
+  /*  The page is cleared only once the server has said yes (2026-12-19,
+      self-review D10, B32/A22): a refused start used to wipe a sitting this
+      page was showing, and a sitting that began while this page waited for its
+      own (refused) start was never shown at all. On a 409 the page watches
+      again from the start, and the server replays the sitting that is running. */
+  mine = true;
+  let res;
+  try {
+    res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: payload });
+  } catch (e) {
+    mine = false;
+    $("status").textContent = `Could not reach the council: ${e.message}`;
+    return;
+  }
+  if (!res.ok) {
+    mine = false;
+    $("status").textContent = await res.text();
+    if (res.status === 409 && watching == null) rewatch();
+    return;
+  }
+  watching = null;
+  begin();
+  try {
+    await readEvents(res, handle);
+  } catch (e) {
+    $("status").textContent = `Lost the connection to the council: ${e.message}. What finished is saved under reports/.`;
+  } finally {
+    mine = false;
+    finish();
+  }
+}
+
+/*  Every open page follows the server (2026-12-19): a sitting started somewhere
+    else - by Claude through the connector, or in another tab - shows here from
+    its first event, and a page opened half-way through is caught up. A sitting
+    this page started itself arrives on its own request, so it is not shown twice. */
+let watchCtrl = null, watchNow = false;
+/** Drop the /watch connection and open it again at once: the server replays the sitting in progress. */
+function rewatch() { watchNow = true; watchCtrl?.abort(); }
+async function watch() {
+  for (;;) {
+    try {
+      watchCtrl = new AbortController();
+      const res = await fetch("/watch", { signal: watchCtrl.signal });
+      if (res.ok) await readEvents(res, (m) => {
+        if (m.attach) {
+          if (mine) return;
+          watching = m.job;
+          lastEstimate = null; // this page's preview was not for that sitting (B10)
+          begin(m.attach.startedAt);
+          if (m.attach.lineup) $("lineupName").textContent = `lineup ${m.attach.lineup}`;
+          const what = { run: "A sitting", resume: "A resumed sitting", followup: "A follow-up" }[m.attach.kind] ?? "A sitting";
+          const who = m.attach.startedBy === "connector" ? "started by Claude through the connector" : "started in another tab";
+          $("status").textContent = `${what} ${who}${m.attach.lineup && m.attach.lineup !== "default" ? ` · lineup ${m.attach.lineup}` : ""}${m.attach.question ? ` — ${m.attach.question}` : ""}`;
+          note(`${what} ${who}. This page is showing it; it was not started here.`);
+        } else if (m.e && m.job === watching) {
+          try { handle(m.e); } catch (err) { console.error("could not show an event", m.e?.type, err); }
+        } else if (m.end && m.job === watching) {
+          watching = null;
+          finish();
+        }
+      });
+    } catch { /* the page server is not there: try again below */ }
+    // The connection dropped (the server was restarted). A sitting it was showing is over as far as this page can tell.
+    if (watching != null) { watching = null; stopLive(""); finish(); $("status").textContent = "Lost the connection to the council. What finished is saved under reports/."; }
+    if (watchNow) { watchNow = false; continue; }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+/** The rail: each stage lit once it has something, brass while a seat is working, filled seat by seat, ticked when done. */
+let seatIds = [], lastEstimate = null, callCount = 0;
+// A total with a charge nobody knows is not exact (2026-12-20 fifth self-review D18).
+const usdText = (t) => "$" + (t?.usd ?? 0).toFixed(2) + (t?.unknownCharges ? ` + ${t.unknownCharges} unknown` : "");
+function stages() {
+  for (const a of document.querySelectorAll(".stages a")) {
+    const box = $(a.dataset.for);
+    const on = !box.classList.contains("hidden");
+    const dots = [...box.querySelectorAll(".dot")];
+    const fin = dots.filter((d) => d.classList.contains("done") || d.classList.contains("bad")).length;
+    const bad = dots.filter((d) => d.classList.contains("bad")).length;
+    const live = on && dots.some((d) => d.classList.contains("live"));
+    // Reviews and votes: one card per seat, so the whole is the seats; checks come in batches, so the whole is what has started.
+    const whole = a.dataset.for === "r3" ? 1 : (a.dataset.for === "rc" ? dots.length : Math.max(dots.length, seatIds.length));
+    a.classList.toggle("on", on);
+    a.classList.toggle("live", live);
+    a.classList.toggle("done", on && !live && fin > 0 && fin >= whole && !bad);
+    a.classList.toggle("bad", on && bad > 0);
+    a.querySelector(".fill").style.width = on && whole ? `${Math.round((fin / whole) * 100) || (live ? 4 : 0)}%` : "0%";
+    const n = $(`n${a.dataset.for}`);
+    if (n) n.textContent = on && a.dataset.for !== "r3" && whole ? `${fin} of ${whole}${bad ? `, ${bad} failed` : ""}` : on && a.dataset.for === "r3" ? (live ? "writing" : bad ? "failed" : fin ? "written" : "") : "";
+  }
+  lights();
+  if (typeof chamber !== "undefined") chamber.update();
+}
+/** One light per seat: brass while any of its cards works, green when its last card finished, ember when it failed. */
+function setSeats(ids, lineup) {
+  seatIds = ids;
+  if (lineup) $("lineupName").textContent = `lineup ${lineup === "default" ? "default (code)" : lineup}`;
+  lights();
+  if (typeof chamber !== "undefined") chamber.setSeats(ids);
+}
+function seatState(id) {
+  const cards = [...document.querySelectorAll(`.card[data-member="${CSS.escape(id)}"]`)];
+  if (cards.some((c) => c.querySelector(".dot.live"))) return "live";
+  const last = cards.at(-1)?.querySelector(".dot");
+  return last?.classList.contains("bad") ? "bad" : last?.classList.contains("done") ? "done" : "";
+}
+function lights() {
+  $("lights").innerHTML = seatIds.map((id) => `<span class="light ${seatState(id)}" title="${esc(id)}"><i></i>${esc(id)}</span>`).join("") || `<span class="sub">no lineup</span>`;
+}
+/** The money, tokens and calls gauges. */
+function gauges(t, calls) {
+  const usd = Number(t.usd) || 0, plan = Math.min(usd, Number(t.planUsd) || 0), api = Math.max(0, usd - plan);
+  $("gUsd").textContent = `$${usd.toFixed(2)}`;
+  const C = 125.7, whole = lastEstimate && lastEstimate > usd ? lastEstimate : usd || 1;
+  const aLen = (api / whole) * C, pLen = (plan / whole) * C;
+  $("ringApi").setAttribute("stroke-dasharray", `${aLen} ${C}`);
+  $("ringPlan").setAttribute("stroke-dasharray", `${pLen} ${C}`);
+  $("ringPlan").setAttribute("stroke-dashoffset", String(-aLen));
+  $("gUsdSub").textContent = usd ? `$${api.toFixed(2)} API, $${plan.toFixed(2)} on plans${lastEstimate ? ` of ~$${lastEstimate}` : ""}` : lastEstimate ? `estimate ~$${lastEstimate}` : "no estimate yet";
+  const i = Number(t.input) || 0, o = Number(t.output) || 0, all = i + o;
+  $("gTok").innerHTML = `${all >= 1e6 ? (all / 1e6).toFixed(2) : Math.round(all / 1000)}<small>${all >= 1e6 ? "M" : "k"}</small>`;
+  $("sIn").style.width = all ? `${(i / all) * 100}%` : "0%"; $("sOut").style.width = all ? `${(o / all) * 100}%` : "0%";
+  $("gTokSub").textContent = `${fmt(i)} in, ${fmt(o)} out`;
+  const unk = Number(t.unknownCharges) || 0;
+  $("gCalls").textContent = `${calls} call${calls === 1 ? "" : "s"}${unk ? `, ${unk} not priced` : ""}`;
+  $("gCalls").title = unk ? `${unk} call(s) whose charge is not known (a failed call or one that gave no usage): the dollar figure leaves them out` : "";
+}
+/** The findings gauge: how many, and how they stand. */
+function findingsGauge(list) {
+  const n = list.length, cnt = (re) => list.filter((f) => re.test(f.standing ?? "")).length;
+  const c = cnt(/^confirmed/), nv = cnt(/^needs|^unchecked/), d = cnt(/^disputed/), rj = cnt(/^rejected/), wd = cnt(/^withdrawn/), r = rj + wd;
+  $("gFind").textContent = String(n);
+  const w = (x) => (n ? `${(x / n) * 100}%` : "0%");
+  $("sConf").style.width = w(c); $("sNeeds").style.width = w(nv); $("sDisp").style.width = w(d); $("sRej").style.width = w(r);
+  $("gFindSub").textContent = !n ? "none yet" : c + nv + d + r ? `${c} confirmed, ${nv} to verify, ${d} disputed, ${rj} rejected${wd ? `, ${wd} withdrawn` : ""}` : list.some((f) => f.verdict) ? "checked, votes to come" : "before the checks";
+}
+/** Something the sitting said that belongs to no card: a seat skipped, a stand-in, a warning before the cards exist. */
+function note(text) {
+  $("notes").classList.remove("hidden");
+  const li = document.createElement("li"); li.textContent = text;
+  $("noteList").appendChild(li);
+}
+
+async function refreshSittings() {
+  const list = await (await fetch("/sittings")).json();
+  const keep = $("sitting").value;
+  $("sitting").innerHTML = list.map((x) => `<option value="${esc(x.name)}" data-finished="${x.finished}" data-running="${Boolean(x.running)}">${esc(x.name)} · ${x.running ? "running now" : x.finished ? "finished" : x.chairFailed ? "the chair failed" : "stopped part-way"} · ${x.ledgerUnreadable ? "cost unknown (ledger.json could not be read)" : `$${x.usd}`}${x.rating != null ? ` · rated ${x.rating}/10` : ""}${x.followups ? ` · ${x.followups} follow-up(s)` : ""} — ${esc(x.question)}</option>`).join("");
+  if (keep && list.some((x) => x.name === keep)) $("sitting").value = keep;
+  sittingChanged();
+}
+function sittingChanged() {
+  const o = $("sitting").selectedOptions[0];
+  const finished = o?.dataset.finished === "true";
+  const runningHere = mine || watching != null;
+  const runningThere = o?.dataset.running === "true";
+  // Not while a sitting is showing on this page, and not on a sitting another process is still running (D10, B4).
+  $("resume").disabled = !o || finished || runningHere || runningThere;
+  $("sittingNote").textContent = !o ? "" : runningThere ? "Still running (the page, the nightly or the command line): let it finish." : finished ? "Finished — ask a follow-up below." : "Stopped part-way: Resume reuses everything already paid for and runs only what is missing.";
+}
+$("sitting").addEventListener("change", sittingChanged);
+$("resume").addEventListener("click", () => stream("/resume", JSON.stringify({ dir: $("sitting").value })));
+$("ask").addEventListener("click", () => {
+  const q = $("followupQ").value.trim();
+  if (!q) { $("status").textContent = "Write the follow-up question first."; return; }
+  stream("/followup", JSON.stringify({ dir: $("sitting").value, question: q, deep: $("deep").checked }));
+});
+
+function showFindings(list, final) {
+  $("findingsBox").classList.remove("hidden");
+  $("findingsNote").textContent = final ? "standing set by the checks and votes" : "after the checks, before the votes";
+  // A list, not a table: the right window is narrow. Hover a finding to read all of it.
+  $("findings").innerHTML = list.map(f => {
+    const st = f.standing ?? "";
+    const cls = esc(st.split(" ")[0]);
+    return `<div class="fi ${cls}"><div class="top"><b>${esc(f.id)}</b>${f.severity ? `<span>${esc(f.severity)}</span>` : ""}${st ? `<span class="tag ${cls}">${esc(st)}</span>` : ""}${f.byEar ? ` <span class="tag" title="A reviewer that listened reported this; nothing written could check it">by ear</span>` : ""}${f.verdict ? `<span title="What the checker said">checker: ${esc(f.verdict)}</span>` : ""}${f.firstVerdict ? ` <span class="status" title="The first check said this; a second check with more of the code decided the standing">(first check: ${esc(f.firstVerdict)})</span>` : ""}</div><div class="claim">${esc(f.claim)}</div>${f.quote ? `<div class="q" title="Whether the quote was found where it was cited">quote: ${esc(f.quote)}</div>` : ""}</div>`;
+  }).join("");
+  findingsGauge(list);
+}
+
+/** A lineup with "rating": the score the program worked out from the reviewers' final scores. */
+function showRating(r, history) {
+  const sc = (n) => (n == null ? "—" : String(Number(Number(n).toFixed(2))));
+  const range = (x) => (x.n < 2 || x.low === x.high ? sc(x.low) : `${sc(x.low)}–${sc(x.high)}`);
+  const cell = (now, was) => (now == null ? "—" : was != null && was !== now ? `${sc(now)} <span class="status">(was ${sc(was)})</span>` : sc(now));
+  // A round-1 number kept because round 2 left it out (A36): marked, so it does not look reconsidered.
+  const r1 = (x, id) => (x.rescored && x.final.carried?.includes(id) ? ` <span class="status" title="Not given again in round 2: the round-1 score, not reconsidered">r1</span>` : "");
+  const prev = history?.length ? history[history.length - 1] : null;
+  $("ratingNote").textContent = r.overall.score == null
+    ? `— no overall score · target ${sc(r.target)}`
+    : `— ${sc(r.overall.score)} / 10 · reviewers ${range(r.overall)} · target ${sc(r.target)}${r.atTarget ? " reached" : `, ${sc(r.gap)} below`}${r.overall.split ? " · the reviewers are split by two points or more" : ""}${prev ? ` · last sitting on these targets: ${sc(prev.score)}` : ""}`;
+  $("ratingHead").innerHTML = `<tr><th></th><th class="n">Council</th><th class="n">Range</th>${r.reviewers.map(x => `<th class="n">Reviewer ${esc(x.letter)}</th>`).join("")}</tr>`;
+  $("rating").innerHTML = `<tr><td><b>Overall</b></td><td class="n"><b>${sc(r.overall.score)}</b></td><td class="n">${range(r.overall)}</td>${r.reviewers.map(x => `<td class="n">${cell(x.final.overall, x.first?.overall)}${r1(x, "overall")}</td>`).join("")}</tr>` +
+    r.dimensions.map(d => `<tr><td>${esc(d.name)}</td><td class="n">${sc(d.score)}</td><td class="n">${range(d)}</td>${r.reviewers.map(x => `<td class="n">${cell(x.final.dims[d.id]?.score ?? null, x.first?.dims[d.id]?.score ?? null)}${r1(x, d.id)}</td>`).join("")}</tr>`).join("");
+  // Video and music: which scores rest on a listener, how many listened, and what no score covers.
+  const ear = r.ear ? `<div class="warn">${r.ear.heardBy.length
+    ? `Scored by ear: ${esc(r.ear.names.join(", "))} - from Reviewer ${esc(r.ear.heardBy.join(", "))} only (${r.ear.heardBy.length} of ${r.ear.of} listened).${r.ear.heardBy.length === 1 ? " One listener's score is one opinion, not a council's." : ""}`
+    : (r.ear.listened ?? []).length
+      ? `No score by ear: Reviewer ${esc(r.ear.listened.join(", "))} was sent the sound but gave no usable rating, so ${esc(r.ear.names.join(", "))} ${r.ear.names.length === 1 ? "has" : "have"} no score.`
+      : `Nobody listened: ${esc(r.ear.names.join(", "))} ${r.ear.names.length === 1 ? "has" : "have"} no score.`}</div>` : "";
+  // Video: which scores rest on the reviewers that were shown the stills (a subscription seat reads text only).
+  // Three groups, never two (C31): one shown the stills that gave no score was called text-only.
+  const eyeGroups = (eye) => { const shown = Math.max((eye.shown ?? []).length, eye.seenBy.length), scored = eye.seenBy.length; return [`${scored} of ${eye.of} scored from the stills`, shown > scored ? `${shown - scored} were shown them and gave no score` : "", eye.of > shown ? `${eye.of - shown} read text only` : ""].filter(Boolean).join(", "); };
+  const eye = r.eye ? `<div class="warn">${r.eye.seenBy.length
+    ? `Scored from the stills: ${esc(r.eye.names.join(", "))} - from Reviewer ${esc(r.eye.seenBy.join(", "))} only. ${eyeGroups(r.eye)}.${r.eye.seenBy.length === 1 ? " One viewer's score is one opinion, not a council's." : ""}`
+    : (r.eye.shown ?? []).length
+      ? `No score from the stills: Reviewer ${esc(r.eye.shown.join(", "))} ${r.eye.shown.length === 1 ? "was" : "were"} shown them but gave no usable rating, so ${esc(r.eye.names.join(", "))} ${r.eye.names.length === 1 ? "has" : "have"} no score.`
+      : `Nobody was shown the stills: ${esc(r.eye.names.join(", "))} ${r.eye.names.length === 1 ? "has" : "have"} no score.`}</div>` : "";
+  const mind = r.caveat ? `<div>Mind: ${esc(r.caveat)}</div>` : "";
+  $("ratingHeld").innerHTML = ear + eye + mind + r.dimensions.filter(d => d.heldBackBy.length || d.notCounted.length).map(d =>
+    `<div><b>${esc(d.name)}</b> held back by: ${d.heldBackBy.map(h => `${esc(h.id)} <span class="tag ${esc(h.standing.split(" ")[0])}">${esc(h.standing)}</span>`).join(" ")}${d.notCounted.length ? ` · leans on ${d.notCounted.map(h => `${esc(h.id)} <span class="tag ${esc(h.standing)}">${esc(h.standing)}</span>`).join(" ")} (did not stand; the reviewer's number was not changed for it)` : ""}</div>`).join("");
+  $("ratingBox").classList.remove("hidden");
+}
+
+/** Every card still marked working is marked as stopped (C9). */
+function stopLive(cls = "bad") {
+  for (const d of document.querySelectorAll(".dot.live")) d.className = cls ? `dot ${cls}` : "dot";
+  stages();
+}
+let lastChecks = [];
+function handle(e) {
+  switch (e.type) {
+    case "status": $("status").textContent = e.text; break;
+    case "skip": note(`${e.member} is not sitting: ${e.reason}`); break;
+    case "warn": {
+      const c = cardFor(e.round, e.member);
+      if (c) c.querySelector("pre").textContent += `\n[note: ${e.message}]`;
+      // A stand-in or a cut-off answer is worth seeing without opening the card; a warning with no card has nowhere else to go.
+      if (!c || /API key|cut off|refused/.test(e.message)) note(`${e.member ?? "the council"}: ${e.message}`);
+      break;
+    }
+    case "bundle": { const shots = (e.images ?? 0) - (e.stills ?? 0); $("status").textContent = `Evidence: ${e.files} of ${e.totalFiles} item(s), ${fmt(e.chars)} chars${e.stills ? `, ${e.stills} still(s)` : ""}${shots > 0 ? `, ${shots} screenshot(s)` : ""}`; break; }
+    case "labels":
+      labels = Object.fromEntries(Object.entries(e.labels).map(([k, v]) => [k, v]));
+      // The seats that actually sat (a resume or a connector sitting may not be the lineup on screen).
+      setSeats(Object.keys(labels));
+      for (const [m, l] of Object.entries(labels)) { const h = cardFor(1, m)?.querySelector(".label"); if (h) h.textContent = l; }
+      break;
+    case "checks": lastChecks = e.findings; showFindings(e.findings, false); break;
+    case "standings": {
+      const byId = Object.fromEntries(lastChecks.map(f => [f.id, f]));
+      showFindings(e.findings.map(f => ({ ...byId[f.id], ...f })), true);
+      break;
+    }
+    case "start":
+      if (e.round === 3) { $("r3").classList.remove("hidden"); $("vdot").className = "dot live"; $("vdot").closest(".card").dataset.started = String(Date.now()); $("vtitle").textContent = `Verdict · ${e.member} (${e.model})`; }
+      // A stage this page does not know is skipped, not allowed to stop the page following the sitting.
+      else if (SECTION[e.round] && ROW[e.round]) { $(SECTION[e.round]).classList.remove("hidden"); if (!cardFor(e.round, e.member)) card(e.round, e.member, e.model, e.role); }
+      break;
+    case "delta": {
+      const pre = e.round === 3 ? $("verdict") : cardFor(e.round, e.member)?.querySelector("pre");
+      if (!pre) break;
+      const stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
+      pre.textContent += e.text;
+      if (stick) pre.scrollTop = pre.scrollHeight;
+      break;
+    }
+    case "done": { const d = e.round === 3 ? $("vdot") : cardFor(e.round, e.member)?.querySelector(".dot"); if (d) d.className = "dot done"; break; }
+    case "error": {
+      const d = e.round === 3 ? $("vdot") : cardFor(e.round, e.member)?.querySelector(".dot"); if (d) d.className = "dot bad";
+      const pre = e.round === 3 ? $("verdict") : cardFor(e.round, e.member)?.querySelector("pre");
+      if (pre) pre.textContent += `\n\n[${e.member} failed: ${e.message}]`;
+      break;
+    }
+    case "usage": {
+      const u = e.round === 3 ? $("vusage") : cardFor(e.round, e.member)?.querySelector(".usage");
+      // e.plan: a Claude Code seat's list-price figure - billed to the Claude account (plan allowance or
+      // extra usage, which is real money), not to the API bill.
+      const cost = (e.failed ? `failed` : e.priced ? "$" + e.usd.toFixed(3) + (e.plan ? ` (${e.account ?? "Claude account"})` : "") + (e.fellBack ? " (API key: stood in)" : "") : "no price") + (e.chargeUnknown ? " (charge unknown)" : "");
+      if (u) u.textContent = `${fmt(e.input)} in · ${fmt(e.output)} out · ${cost}${e.seconds != null ? ` · ${e.seconds}s` : ""}`;
+      $("tIn").textContent = fmt(e.totals.input); $("tOut").textContent = fmt(e.totals.output); $("tUsd").textContent = usdText(e.totals);
+      gauges(e.totals, ++callCount);
+      $("ledgerBox").classList.remove("hidden");
+      // The whole sitting's calls beside its whole cost (D38); a continued sitting lists only the new ones below.
+      $("ledgerNote").textContent = `— ${callCount} call(s)${callCount !== $("ledger").rows.length + 1 ? ` (${$("ledger").rows.length + 1} listed below, since it was continued)` : ""}, $${e.totals.usd.toFixed(2)}${e.totals.planUsd ? `, of which $${e.totals.planUsd.toFixed(2)} at list price on the Claude account` : ""}`;
+      $("ledger").insertAdjacentHTML("beforeend", `<tr><td>${e.round}</td><td>${esc(e.member)}</td><td>${esc(e.model)}</td><td class="n">${fmt(e.input)}</td><td class="n">${fmt(e.output)}</td><td class="n">${cost}</td><td class="n">${e.seconds ?? ""}${e.truncated ? " (cut off)" : ""}</td></tr>`);
+      if (e.totals.unpriced) $("unpriced").classList.remove("hidden");
+      break;
+    }
+    // A resumed sitting's spend so far, before any new call (D12).
+    case "totals": callCount = e.calls ?? callCount; gauges(e.totals, callCount); $("tUsd").textContent = usdText(e.totals); break;
+    case "rating": showRating(e.rating, e.history); break;
+    case "report": $("status").textContent = `Report saved: ${e.file}`; $("status").title = e.file; break;
+    case "finished": $("status").textContent += ` · finished in ${e.seconds}s`; break;
+    case "chairFailed": stopLive(); $("status").textContent = `Not finished: the chair failed${Number.isFinite(e.seconds) ? ` after ${e.seconds}s` : ""}. Resume this sitting (Continue a sitting) to have the chair write its verdict.`; break;
+    case "fatal": stopLive(); $("status").textContent = `Failed: ${e.message}`; break;
+  }
+}
+init();
+refreshSittings();
+watch();
+</script>
+<script>
+/*  The chamber view (2026-12-19: "a 3d visual representation of the process with a
+    brain in the middle ... one big brain and other brains representing each AI that is doing
+    something"). One large brain in the middle - the council, where the findings meet and the
+    chair writes - and one small brain per seat on a tilted ring around it (the checker, the
+    sweeper and the transcriber sit on the ring too, smaller). A seat's brain glows brass while
+    it works and sends a stream into the middle, turns green when it is done, ember when it
+    failed. Drawn with the canvas alone (no library, nothing fetched); it reads the same cards
+    the card view shows, so it can never say something the cards do not. Click a brain to open
+    its card. With "reduce motion" set it is drawn still and redrawn when something changes. */
+window.chamber = (() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const COL = { idle: [120, 134, 162], live: [227, 196, 122], done: [63, 167, 150], bad: [224, 96, 62], mind: [236, 230, 214] };
+  let on = false, canvas, ctx, wrap, W = 0, H = 0, dpr = 1, raf = 0, hits = [];
+  const t0 = performance.now();
+
+  /** A brain as points, seen from the side: two folded hemispheres, the cerebellum at the back
+      and the stem. Unit size; x across, y up, z front (+) to back (-). Each point keeps how far
+      up a fold it sits (0 in a groove, 1 on a ridge), which sets its brightness: that is what
+      makes the folds show. */
+  function makeBrain(n, seed) {
+    let s = seed;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const pick = rnd();
+      const u = rnd() * Math.PI * 2, v = Math.acos(2 * rnd() - 1);
+      const cu = Math.cos(u), su = Math.sin(u), sv = Math.sin(v), cv = Math.cos(v);
+      let x, y, z, ridge;
+      if (pick < 0.1) {                                   // the cerebellum, finely striped
+        x = sv * cu * 0.4; y = -0.33 + cv * 0.15; z = -0.5 + sv * su * 0.25;
+        if (y > -0.22) y = -0.22 - (y + 0.22) * 0.3;
+        ridge = (Math.sin(y * 95) + 1) / 2;
+      } else if (pick < 0.13) {                           // the stem
+        const t = rnd(), ang = rnd() * Math.PI * 2;
+        x = Math.cos(ang) * 0.075; z = -0.16 + Math.sin(ang) * 0.075 - t * 0.08; y = -0.24 - t * 0.36;
+        ridge = 0.35;
+      } else {                                            // the two hemispheres
+        // A point is kept only on a winding band of a smooth pattern over the surface: the bands
+        // are the gyri. Tried until one lands on a band (rejection sampling).
+        ridge = 0.3;
+        for (let tries = 0; tries < 60; tries++) {
+          const side = rnd() < 0.5 ? 1 : -1;
+          const uu = rnd() * Math.PI * 2, vv = Math.acos(2 * rnd() - 1);
+          const a1 = Math.abs(Math.sin(vv) * Math.cos(uu)), b1 = Math.cos(vv), c1 = Math.sin(vv) * Math.sin(uu);
+          x = (a1 * 0.44 + 0.06) * side; y = b1 * 0.56; z = c1 * 0.9;
+          if (y < -0.18) y = -0.18 + (y + 0.18) * 0.4;    // a flatter base
+          if (y < 0.06 && z > -0.15 && z < 0.6) { x *= 1.1; y -= 0.08; }   // the temporal lobes hang lower
+          if (z < -0.5) y *= 0.9;                          // narrower at the back
+          if (z > 0.55) y *= 0.94;
+          // The lateral fissure: a groove that rises from the temple toward the back.
+          if (Math.abs(x) > 0.22 && z > -0.3 && z < 0.62 && Math.abs(y - (0.04 - 0.32 * (z - 0.55))) < 0.035) continue;
+          const nse = Math.sin(6.1 * x + 1.3) * Math.sin(5.3 * y + 0.7) + Math.sin(4.7 * z + 2.1) * Math.sin(7.2 * y + 3 * x) + 0.6 * Math.sin(8.9 * z + 5.1 * y + side);
+          const band = ((nse * 2.4) % 1 + 1) % 1;
+          if (band > 0.42) continue;
+          ridge = 1 - Math.abs(band - 0.21) / 0.21;      // brightest along the middle of a band
+          break;
+        }
+      }
+      pts.push([x, y, z, rnd(), ridge]);
+    }
+    return pts;
+  }
+  const BIG = makeBrain(4200, 7), SMALL = makeBrain(1100, 11);
+
+  function rot([x, y, z], ay, ax) {
+    const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+    return [x1, y * cx - z1 * sx, y * sx + z1 * cx];
+  }
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+
+  /** One brain at (cx, cy), `size` pixels for a unit, turned by `ay` (pi/2 is side-on). */
+  function drawBrain(pts, cx, cy, size, ay, color, glow, time) {
+    if (glow > 0) {
+      const g = ctx.createRadialGradient(cx, cy, size * 0.1, cx, cy, size * 1.4);
+      g.addColorStop(0, `rgba(${color.join(",")},${0.26 * glow})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, size * 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+    const big = size > 70 * dpr;
+    for (const p of pts) {
+      const [x, y, z] = rot(p, ay, -0.28);
+      const persp = 2.8 / (2.8 + z);
+      const front = (1 - z) / 2;                                      // 0 at the back, 1 at the front
+      const spark = glow > 0 && Math.sin(time * 2.6 + p[3] * 60) > 0.988 ? 1 : 0;
+      const a = (0.1 + 0.85 * front * front) * (0.45 + 0.75 * p[4]) + spark * 0.6;
+      const r = (big ? 0.7 + 1.5 * front : 0.6 + 1.1 * front) * dpr + spark * 1.5 * dpr;
+      const c = spark ? [255, 244, 210] : color;
+      ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, a)})`;
+      ctx.fillRect(cx + x * size * persp - r / 2, cy - y * size * persp - r / 2, r, r);
+    }
+  }
+
+  /** What each brain is doing, read from the cards and the rail. */
+  function readState() {
+    const ids = [...(typeof seatIds !== "undefined" ? seatIds : [])];
+    const all = [...document.querySelectorAll(".card[id^='c']")].map((c) => c.id.replace(/^c[\d_]+-/, ""));
+    const extra = [...new Set(all.filter((x) => !ids.includes(x)))];
+    const st = (id) => (typeof seatState === "function" ? seatState(id) : "");
+    const live = document.querySelector(".stages a.live");
+    const stage = live ? `${live.querySelector("b").textContent} ${live.querySelector("small").textContent}`.trim()
+      : document.querySelector(".stages a[data-for='r3'].done") ? "Verdict written" : document.querySelector(".stages a.on") ? "Between stages" : "Waiting for a sitting";
+    const chair = document.getElementById("vdot")?.className ?? "";
+    return { seats: [...ids.map((id) => ({ id, state: st(id), main: true })), ...extra.map((id) => ({ id, state: st(id), main: false }))], stage, chairLive: /live/.test(chair), chairDone: /done/.test(chair) };
+  }
+
+  function frame() {
+    raf = 0;
+    if (!on || !ctx || !W) return;
+    const time = reduce ? 0 : (performance.now() - t0) / 1000;
+    const s = readState();
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H * 0.5;
+    const big = Math.min(W * 0.22, H * 0.29);
+    const rx = Math.min(W * 0.4, H * 0.95), ry = Math.min(H * 0.31, rx * 0.5);
+    const ringY = cy + big * 0.12;
+    const spin = time * 0.07;
+    const n = Math.max(1, s.seats.length);
+    const nodes = s.seats.map((m, i) => {
+      const th = (i / n) * Math.PI * 2 + spin + Math.PI / 2;
+      const zf = Math.sin(th);                                         // -1 at the back, +1 at the front
+      const small = (m.main ? Math.min(W, H) * 0.085 : Math.min(W, H) * 0.06) * (1 + zf * 0.16);
+      return { ...m, x: cx + Math.cos(th) * rx, y: ringY + zf * ry, z: zf, small };
+    });
+
+    // The ring itself, faint, and a floor glow under the council.
+    ctx.strokeStyle = "rgba(49,64,95,.6)"; ctx.lineWidth = 1 * dpr;
+    ctx.beginPath(); ctx.ellipse(cx, ringY, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    const fl = ctx.createRadialGradient(cx, ringY + big * 0.55, 0, cx, ringY + big * 0.55, big * 1.6);
+    fl.addColorStop(0, "rgba(201,162,75,.10)"); fl.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = fl; ctx.beginPath(); ctx.ellipse(cx, ringY + big * 0.55, big * 1.6, big * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+
+    const drawNode = (nd) => {
+      const col = COL[nd.state] ?? COL.idle;
+      const glow = nd.state === "live" ? 0.75 + 0.25 * Math.sin(time * 4 + nd.x) : nd.state ? 0.35 : 0;
+      drawBrain(SMALL, nd.x, nd.y, nd.small, Math.PI * 0.62 + Math.sin(time * 0.3 + nd.x) * 0.35, col, glow, time);
+      const ty = nd.y + nd.small * 0.72 + 16 * dpr;
+      ctx.textAlign = "center";
+      ctx.fillStyle = nd.state === "live" ? "#e3c47a" : nd.state === "done" ? "#7fcfbf" : nd.state === "bad" ? "#f0886c" : "#c3c9d6";
+      ctx.font = `600 ${(nd.main ? 14 : 12) * dpr}px Bahnschrift, Segoe UI, sans-serif`;
+      ctx.fillText(nd.id, nd.x, ty);
+      ctx.fillStyle = "rgba(139,149,170,.95)"; ctx.font = `${11 * dpr}px Segoe UI, sans-serif`;
+      ctx.fillText(nd.state === "live" ? "working" : nd.state === "done" ? "done" : nd.state === "bad" ? "failed" : "waiting", nd.x, ty + 14 * dpr);
+      hits.push({ id: nd.id, x: nd.x, y: nd.y, r: nd.small * 0.9 });
+    };
+    // The streams: from each working brain into the middle, as beads of light.
+    const streams = (front) => {
+      for (const nd of nodes.filter((q) => q.state === "live" && (q.z >= 0) === front)) {
+        const mx = (nd.x + cx) / 2, my = Math.min(nd.y, cy) - big * 0.8;
+        ctx.strokeStyle = "rgba(201,162,75,.16)"; ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath(); ctx.moveTo(nd.x, nd.y); ctx.quadraticCurveTo(mx, my, cx, cy); ctx.stroke();
+        for (let k = 0; k < 8; k++) {
+          const p = reduce ? k / 8 : (time * 0.4 + k / 8 + nd.id.length * 0.13) % 1;
+          const x = (1 - p) * (1 - p) * nd.x + 2 * (1 - p) * p * mx + p * p * cx;
+          const y = (1 - p) * (1 - p) * nd.y + 2 * (1 - p) * p * my + p * p * cy;
+          ctx.fillStyle = `rgba(227,196,122,${0.2 + 0.8 * Math.sin(p * Math.PI)})`;
+          ctx.beginPath(); ctx.arc(x, y, (1.4 + 2.2 * Math.sin(p * Math.PI)) * dpr, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    };
+    hits = [{ id: "__council", x: cx, y: cy, r: big * 0.75 }]; // first, so a seat's brain in front of it wins
+    // Back of the ring, its streams, the council, then the front of the ring and its streams.
+    nodes.filter((q) => q.z < 0).sort((a, b) => a.z - b.z).forEach(drawNode);
+    streams(false);
+    const anyLive = nodes.some((q) => q.state === "live");
+    const mindCol = s.chairLive ? COL.live : s.chairDone ? mix(COL.mind, COL.done, 0.55) : anyLive ? mix(COL.mind, COL.live, 0.2) : COL.mind;
+    drawBrain(BIG, cx, cy, big, Math.PI * 0.6 + Math.sin(time * 0.18) * 0.45, mindCol, s.chairLive ? 1 : anyLive ? 0.5 : 0.25, time);
+    streams(true);
+    nodes.filter((q) => q.z >= 0).sort((a, b) => a.z - b.z).forEach(drawNode);
+
+    ctx.textAlign = "center";
+    const ty = 52 * dpr;
+    ctx.fillStyle = "#ece6d6"; ctx.font = `600 ${19 * dpr}px Bahnschrift, Segoe UI, sans-serif`;
+    ctx.fillText("The council", cx, ty - 20 * dpr);
+    ctx.fillStyle = s.chairLive ? "#e3c47a" : "#8b95aa"; ctx.font = `${13 * dpr}px Bahnschrift, Segoe UI, sans-serif`;
+    ctx.fillText(s.chairLive ? "The chair is writing the verdict" : s.stage, cx, ty - 2 * dpr);
+    if (!nodes.length) { ctx.fillStyle = "#8b95aa"; ctx.font = `${13 * dpr}px Segoe UI, sans-serif`; ctx.fillText("Pick a lineup on the left: its seats take their places here.", cx, H - 24 * dpr); }
+
+    if (!reduce) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (on && !raf) raf = requestAnimationFrame(frame); };
+
+  function size() {
+    if (!wrap) return;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.max(1, Math.round(wrap.clientWidth * dpr)); H = Math.max(1, Math.round(wrap.clientHeight * dpr));
+    canvas.width = W; canvas.height = H;
+    kick();
+  }
+  function show(yes) {
+    on = yes;
+    document.getElementById("stagePane").classList.toggle("chamberOn", yes);
+    for (const b of document.querySelectorAll(".viewbar button")) b.classList.toggle("on", (b.dataset.view === "chamber") === yes);
+    try { localStorage.setItem("council-view", yes ? "chamber" : "cards"); } catch { /* this browser only */ }
+    if (yes) size(); else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+  const at = (ev) => { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) * dpr, (ev.clientY - r.top) * dpr]; };
+  const hitAt = (ev) => { const [x, y] = at(ev); return [...hits].reverse().find((q) => Math.hypot(q.x - x, q.y - y) < q.r); };
+  function init() {
+    wrap = document.getElementById("chamberWrap"); canvas = document.getElementById("chamber");
+    ctx = canvas.getContext("2d");
+    new ResizeObserver(size).observe(wrap);
+    for (const b of document.querySelectorAll(".viewbar button")) b.addEventListener("click", () => show(b.dataset.view === "chamber"));
+    // Click a brain: back to the cards, at that seat's newest card.
+    canvas.addEventListener("click", (ev) => {
+      const h = hitAt(ev);
+      if (!h) return;
+      // The council's brain opens the verdict, or the newest stage while there is none yet (D39).
+      const card = h.id === "__council" ? (document.querySelector("#r3:not(.hidden) .card") ?? [...document.querySelectorAll(".stage:not(.hidden)")].at(-1)) : [...document.querySelectorAll(`.card[data-member="${CSS.escape(h.id)}"]`)].at(-1);
+      show(false);
+      if (card) { card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); card.animate?.([{ outlineColor: "#e3c47a", outlineStyle: "solid", outlineWidth: "2px" }, { outlineColor: "transparent", outlineStyle: "solid", outlineWidth: "2px" }], { duration: 1600 }); }
+    });
+    canvas.addEventListener("mousemove", (ev) => { canvas.style.cursor = hitAt(ev) ? "pointer" : "default"; });
+    let pref = "cards";
+    try { pref = localStorage.getItem("council-view") || "cards"; } catch { /* default */ }
+    show(pref === "chamber");
+  }
+  return { init, update: kick, setSeats: kick, isOn: () => on };
+})();
+chamber.init();
+</script>
+</body>
+</html>

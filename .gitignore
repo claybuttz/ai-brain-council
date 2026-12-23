@@ -1,0 +1,15 @@
+# Your keys and your own settings: never in git
+.env
+.env.*
+!.env.example
+nightly.local.json
+
+node_modules/
+
+# Sittings and the material a sitting was given (copies of the code, pages
+# and manuscripts you reviewed): they stay on your machine.
+reports/
+inputs/
+
+__pycache__/
+*.log
